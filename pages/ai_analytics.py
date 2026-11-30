@@ -211,6 +211,9 @@ if uploaded_file is not None:
         else:
             st.caption(f"Selected model: `{selected_model}` · Context: {int(context_length):,} tokens")
             review_progress = st.progress(0, text="Preparing job reviews...")
+            # Reserve room for the prompt instructions and generated review, then
+            # use the remaining context for resume and posting evidence.
+            excerpt_limit = min(7000, max(2500, int((int(context_length) - 1200) * 1.25)))
 
             for index, job_result in enumerate(results, start=1):
                 matching_rows = jobs_df[jobs_df["job_id"] == job_result["job_id"]]
@@ -231,10 +234,10 @@ JOB TO REVIEW: {job_result['title']}
 LOCATION: {location}
 POSTING URL: {posting_url or 'Not provided'}
 JOB DESCRIPTION (excerpt):
-{description[:2500]}
+{description[:excerpt_limit]}
 
 CANDIDATE RESUME EVIDENCE (excerpt):
-{candidate_profile.get('candidate_text', '')[:2500]}
+{candidate_profile.get('candidate_text', '')[:excerpt_limit]}
 
 EXTRACTED CANDIDATE PROFILE:
 - Skills: {', '.join(candidate_profile['skills']) or 'None detected'}
@@ -249,12 +252,13 @@ MATCH RESULTS FOR THIS JOB ONLY:
 - Matching skills: {', '.join(job_result['matching']) or 'None detected'}
 - Missing skills: {', '.join(job_result['missing']) or 'None detected'}
 
-Write a concise review (about 120-180 words) with these labeled parts:
-1. FIT FOR THIS ROLE: explain the match using specific resume evidence and the named job's requirements.
-2. SKILL GAPS: explain the most relevant missing skills and whether the posting describes them as required or preferred, when clear.
-3. NEXT STEPS: give two practical ways the candidate could strengthen their application or build a gap skill.
+Write a detailed, specific review (about 250-350 words) with these labeled parts:
+1. FIT FOR THIS ROLE: connect at least two concrete pieces of resume evidence to named responsibilities or qualifications in this posting. Explain relevant experience and education without repeating the overall score as a hiring probability.
+2. MATCH STRENGTHS: identify the strongest matching skills and explain how they apply to this role.
+3. SKILL GAPS: discuss the most important missing skills or experience. Distinguish required from preferred qualifications when the posting makes that clear; otherwise say the distinction is unclear.
+4. NEXT STEPS: give two practical, role-specific actions the candidate could take to strengthen the application or build a gap skill.
 
-Do not invent experience, qualifications, or job requirements. If information is unclear, say so. Do not make a hiring decision or claim the score is a probability of getting hired.
+Use details from this job description and resume only. Do not invent experience, qualifications, or requirements. If the evidence is unclear or absent, say so. Do not make a hiring decision or claim the score is a probability of getting hired.
 """
 
                 with st.expander(f"{index}. {job_result['title']} — {job_result['score']:.1f}% match", expanded=index == 1):
