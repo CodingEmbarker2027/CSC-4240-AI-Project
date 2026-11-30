@@ -84,7 +84,7 @@ def generate_analysis(prompt, model_name, context_length):
                 "content": prompt
             }
         ],
-        options={"num_ctx": context_length, "num_predict": 700},
+        options={"num_ctx": context_length},
     )
 
     return response["message"]["content"]
