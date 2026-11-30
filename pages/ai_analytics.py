@@ -211,9 +211,9 @@ if uploaded_file is not None:
         else:
             st.caption(f"Selected model: `{selected_model}` · Context: {int(context_length):,} tokens")
             review_progress = st.progress(0, text="Preparing job reviews...")
-            # Reserve room for the prompt instructions and generated review, then
-            # use the remaining context for resume and posting evidence.
-            excerpt_limit = min(7000, max(2500, int((int(context_length) - 1200) * 1.25)))
+            # Scale the source excerpts with the selected context, reserving
+            # room for the instructions and generated review.
+            excerpt_limit = max(2500, int((int(context_length) - 1300) * 2))
 
             for index, job_result in enumerate(results, start=1):
                 matching_rows = jobs_df[jobs_df["job_id"] == job_result["job_id"]]
