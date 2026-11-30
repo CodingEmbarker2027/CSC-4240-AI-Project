@@ -4,7 +4,7 @@ import requests
 from bs4 import BeautifulSoup
 
 
-def fetch_demo_jobs(company_slug="discord", keyword="engineer", limit=10):
+def fetch_demo_jobs(company_slug="discord", keyword="engineer", limit=3):
     company_slug = company_slug.strip().strip("/")
     if not company_slug:
         raise ValueError("Enter a Greenhouse board slug.")
