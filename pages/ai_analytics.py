@@ -214,6 +214,7 @@ if uploaded_file is not None:
             # Scale the source excerpts with the selected context, reserving
             # room for the instructions and generated review.
             excerpt_limit = max(2500, int((int(context_length) - 1300) * 2))
+            review_word_target = min(500, max(180, (int(context_length) // 500) * 25))
 
             for index, job_result in enumerate(results, start=1):
                 matching_rows = jobs_df[jobs_df["job_id"] == job_result["job_id"]]
@@ -252,7 +253,7 @@ MATCH RESULTS FOR THIS JOB ONLY:
 - Matching skills: {', '.join(job_result['matching']) or 'None detected'}
 - Missing skills: {', '.join(job_result['missing']) or 'None detected'}
 
-Write a detailed, specific review (about 250-350 words) with these labeled parts:
+Write a detailed, specific review of about {review_word_target} words. Use the available context to discuss more concrete evidence at higher context settings, instead of padding or repeating points. Include these labeled parts:
 1. FIT FOR THIS ROLE: connect at least two concrete pieces of resume evidence to named responsibilities or qualifications in this posting. Explain relevant experience and education without repeating the overall score as a hiring probability.
 2. MATCH STRENGTHS: identify the strongest matching skills and explain how they apply to this role.
 3. SKILL GAPS: discuss the most important missing skills or experience. Distinguish required from preferred qualifications when the posting makes that clear; otherwise say the distinction is unclear.
