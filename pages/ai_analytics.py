@@ -1,3 +1,4 @@
+import re
 import streamlit as st
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -18,20 +19,31 @@ def generate_job_review(prompt, model_name, context_length):
     return UI.generate_analysis(prompt, model_name, context_length)
 
 
+def remove_trailing_word_count(review):
+    return re.sub(
+        r"(?:\r?\n|[ \t]+)(?:[-*]\s*)?(?:\*\*)?(?:total\s+)?word\s+count"
+        r"(?:\*\*)?\s*:?\s*(?:\*\*)?\s*\(?\d+\s*(?:words?)?\)?[.!]?\s*(?:\*\*)?\s*$",
+        "",
+        review,
+        flags=re.IGNORECASE,
+    ).rstrip()
+
+
 st.title("AI Resume Matcher")
 
 AI.start_model_preload()
 
 
-@st.fragment(run_every=1)
+@st.fragment(run_every=0.5)
 def render_model_preload_status():
     model_preload_status, model_preload_error = AI.get_model_preload_status()
+    status_message = st.empty()
     if model_preload_status == "loading":
-        st.markdown("AI matching models are :orange[loading] in the background. You can continue filling out the page.")
+        status_message.markdown("AI matching models are :orange[loading] in the background. You can continue filling out the page.")
     elif model_preload_status == "ready":
-        st.markdown("AI matching models are :green[ready] to use.")
+        status_message.markdown("AI matching models are :green[ready] to use.")
     else:
-        st.markdown(f"AI matching models could not be preloaded (:red[failed]). Details: {model_preload_error}")
+        status_message.markdown(f"AI matching models could not be preloaded (:red[failed]). Details: {model_preload_error}")
 
 
 render_model_preload_status()
@@ -173,8 +185,7 @@ if uploaded_file is not None:
 
     result = AI.classify_document(resume_text)
 
-    # If it detects the file as a resume, output the top job along with the
-    # recommended jobs.
+    # If it detects the file as a resume, rank all available jobs.
     if result["document_type"] == "Resume":
         candidate_profile = UI.build_candidate_function(uploaded_file)
         if jobs_df.empty:
@@ -196,10 +207,20 @@ if uploaded_file is not None:
 
         st.success(f"Top Job: {top_job['title']}")
 
-        st.subheader("Other Jobs Recommended")
-
-        for job in results[1:4]:
-            st.write(f"- {job['title']}")
+        st.subheader("All Job Matches")
+        st.dataframe(
+            pd.DataFrame([
+                {
+                    "Rank": rank,
+                    "Job": job["title"],
+                    "Match": f"{job['score']:.1f}%",
+                    "Location": job.get("location") or "Not listed",
+                }
+                for rank, job in enumerate(results, start=1)
+            ]),
+            hide_index=True,
+            use_container_width=True,
+        )
 
         st.divider()
 
@@ -253,7 +274,7 @@ MATCH RESULTS FOR THIS JOB ONLY:
 - Matching skills: {', '.join(job_result['matching']) or 'None detected'}
 - Missing skills: {', '.join(job_result['missing']) or 'None detected'}
 
-Write a detailed, specific review of about {review_word_target} words. Use the available context to discuss more concrete evidence at higher context settings, instead of padding or repeating points. Include these labeled parts:
+Write a detailed, specific review of about {review_word_target} words. Use the available context to discuss more concrete evidence at higher context settings, instead of padding or repeating points. Do not include a word count in your response. Include these labeled parts:
 1. FIT FOR THIS ROLE: connect at least two concrete pieces of resume evidence to named responsibilities or qualifications in this posting. Explain relevant experience and education without repeating the overall score as a hiring probability.
 2. MATCH STRENGTHS: identify the strongest matching skills and explain how they apply to this role.
 3. SKILL GAPS: discuss the most important missing skills or experience. Distinguish required from preferred qualifications when the posting makes that clear; otherwise say the distinction is unclear.
@@ -272,7 +293,9 @@ Use details from this job description and resume only. Do not invent experience,
                             key=f"job_posting_{index}_{job_result['job_id']}",
                         )
                     try:
-                        review = generate_job_review(prompt, selected_model, int(context_length))
+                        review = remove_trailing_word_count(
+                            generate_job_review(prompt, selected_model, int(context_length))
+                        )
                         st.write(review)
                     except Exception as error:
                         st.error(f"Could not generate this job's review: {error}")
@@ -283,5 +306,3 @@ Use details from this job description and resume only. Do not invent experience,
     else:
         st.error(f"This appears to be a {result['document_type']}")
 
-else:
-    st.info("Please upload a resume")
